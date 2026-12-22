@@ -1,3 +1,4 @@
+import sys
 """API de vendas: um único endpoint GET que consulta um CSV com o DuckDB."""
 
 import os
@@ -5,7 +6,7 @@ import os
 import duckdb
 from fastapi import FastAPI, HTTPException
 
-app = FastAPI(title="API de Vendas")
+app = FastAPI(title="API de Vendas.")
 
 
 @app.get("/vendas/{pais}")
