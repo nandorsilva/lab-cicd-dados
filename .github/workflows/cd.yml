@@ -1,0 +1,78 @@
+name: CD
+
+# Quando rodar: só depois que o código entra na main
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }} 
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e push da imagem
+        run: |
+          # ${GITHUB_REPOSITORY,,} deixa o nome em minúsculas, exigência do registro
+          IMAGEM="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_RUN_NUMBER}"
+          docker build -t "$IMAGEM" .
+          docker push "$IMAGEM"
+
+  staging:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      packages: read
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sobe a API em staging
+        run: |
+          IMAGEM="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_RUN_NUMBER}"
+          docker run -d --name api -p 8000:8000 "$IMAGEM"
+
+      - name: Smoke test
+        run: |
+          # Tenta por até 20 segundos, enquanto a API termina de subir
+          for i in $(seq 1 10); do
+            if curl -fsS http://localhost:8000/vendas/Brasil; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs api
+          exit 1
+
+  producao:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: producao
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promove a MESMA imagem para produção
+        run: |
+          IMAGEM="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker pull "$IMAGEM:${GITHUB_RUN_NUMBER}"
+          docker tag "$IMAGEM:${GITHUB_RUN_NUMBER}" "$IMAGEM:producao"
+          docker push "$IMAGEM:producao"
