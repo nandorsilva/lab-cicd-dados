@@ -17,7 +17,7 @@ def vendas_por_pais(pais: str) -> dict:
     with duckdb.connect() as con:
         pedidos, receita = con.execute(
             """
-            SELECT count(*), round(sum(quantidade * preco), 2)
+            SELECT count(*), sum(preco)
             FROM read_csv(?)
             WHERE pais = ?
             """,
