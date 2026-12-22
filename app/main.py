@@ -1,4 +1,3 @@
-import sys
 """API de vendas: um único endpoint GET que consulta um CSV com o DuckDB."""
 
 import os
